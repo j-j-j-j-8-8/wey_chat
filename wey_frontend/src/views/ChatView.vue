@@ -1,0 +1,177 @@
+<template>
+    <div class="max-w-7xl mx-auto grid grid-cols-4 gap-4">
+        <div class="main-left col-span-1">
+            <div class="p-4 bg-white border border-gray-200 rounded-lg">
+                
+                <div class="space-y-4">
+                    <div class="flex items-center justify-between" v-for="conversation in conversations" v-bind:key="conversation.id" v-on:click="setActiveConversation(conversation.id)">
+                        <div class="flex items-center space-x-2 ">
+                            
+                            <div class="flex flex-col items-center" v-for="user in conversation.users" v-bind:key="user.id">
+                                <img :src="user.get_avatar" class="w-[40px] rounded-full" />
+                                <p  v-if="user.id !== userStore.user.id" class="text-xs font-bold" ><strong>{{user.name}}</strong></p>
+                            </div>
+                    
+                        </div>
+                        <span class="text-xs text-gray-500">{{conversation.modified_at_formatted}} ago</span>
+                        
+                    </div>
+                </div>
+            </div>
+
+        </div>
+        <div class="main-right col-span-3 space-y-4">
+            <div class="bg-white border border-gray-200 rounded-lg">
+                
+                <div class="flex flex-col flex-grow p-4">
+                    <div  v-for="message in activeConversation.messages" v-bind:key="message.id">
+                        <div class="flex w-full mt-2 space-x-3 max-x-md ml-auto justify-end" v-if="message.created_by.id == userStore.user.id">
+ 
+                            <div>
+                                <div class="bg-blue-600 text-white p-3 rounded-l-lg rounded-br-lg">
+                                    <p class="text-sm"> {{ message.body }}</p>
+                                </div>
+                                <span class="text-xs text-gray-500 leading-none">{{message.created_at_formatted}} ago</span> 
+                            </div>
+                            <div class="flex-shrink-0 h-10 w-10 rounded-full bg-gray-300">
+                                <img :src="message.created_by.get_avatar" class="w-[40px] rounded-full" />
+                                
+                            </div> 
+                 
+                        </div>
+                        <div class="flex w-full mt-2 space-x-3 max-x-md" v-else>
+
+                                <div class="flex-shrink-0 h-10 w-10 rounded-full bg-gray-300">
+                                    <img :src="message.created_by.get_avatar" class="w-[40px] rounded-full" />
+                                    
+                                </div>          
+                                <div>
+                                    <div class="bg-gray-600 text-white p-3 rounded-l-lg rounded-br-lg">
+                                        <p class="text-sm"> {{ message.body }}</p>
+                                    </div>
+                                    <span class="text-xs text-gray-500 leading-none">{{message.created_at_formatted}} ago</span> 
+                                </div>             
+                        </div>
+                
+
+                </div>
+
+
+                    
+                    <!-- <div class="flex w-full mt-2 space-x-3 max-x-md ml-auto">
+                        <div class="flex-shrink-0 h-10 w-10 rounded-full bg-gray-300">
+                            <img src="https://i.pravatar.cc/300?img=70" class="w-[40px] rounded-full" />
+                            
+                        </div>
+                        <div>
+                            <div class="bg-gray-600 text-white p-3 rounded-l-lg rounded-br-lg">
+                                <p class="text-sm">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.</p>
+                            </div>
+                            <span class="text-xs text-gray-500 leading-none">2 min ago</span> 
+                        </div>
+
+                
+
+                    </div> -->
+                    
+
+            </div>
+                <div class="bg-white border border-gray-200 rounded-lg">
+                    <form v-on:submit.prevent="submitForm">
+                        <div class="p-4">
+                            <textarea v-model="body" class="p-4 w-full bg-gray-100 rounded-lg" placeholder="What do you want to say ...?"></textarea>
+                        </div>
+                        <div class="p-4 border border-gray-100 flex justify-between">
+                            <button class="inline-block py-4 px-6 bg-purple-600 text-white rounded-lg">Send</button>
+                        </div>
+                    </form>
+                </div>
+
+            </div>
+        </div>
+    </div>
+</template>
+
+
+
+<script>
+import { useUserStore } from '@/stores/user';
+import Toast from '@/components/Toast.vue';
+import axios from 'axios';
+export default {
+    name: 'ChatView',
+    setup () {
+        const userStore = useUserStore()
+        return {
+            userStore
+        }
+    },
+
+    data() {
+        return {
+            conversations: [],
+            activeConversation: {},
+            body: '',
+        }
+    },
+
+    mounted() {
+        this.getConversations()
+    },
+
+    methods: {
+        setActiveConversation(id) {
+            console.log('setActiveConversation', id)
+            this.activeConversation = id
+            this.getMessages()
+
+        },
+        getConversations() {
+            axios.get('/api/chat/')
+            .then(response => {
+                console.log(response.data)
+                this.conversations = response.data
+                if (this.conversations.length) {
+                    this.activeConversation = this.conversations[0].id
+                   
+                }
+                this.getMessages()
+            })
+            .catch(error => {
+                console.log(error)
+            })
+        },
+        getMessages() {
+            console.log('getMessages')
+            axios.get(`/api/chat/${this.activeConversation}/`)
+            .then(response => {
+                console.log(response.data)
+
+                this.activeConversation = response.data
+                
+             })
+            .catch(error => {
+                console.log(error)
+            })
+        },
+        submitForm() {
+            console.log('submitForm', this.body)
+            axios.post(`/api/chat/${this.activeConversation.id}/send/`, {body: this.body})
+                .then(response => {
+                    console.log(response.data)
+                    this.activeConversation.messages.push(response.data)
+                    this.body = ''
+                })
+                .catch(error => {
+                    console.log(error)
+            })
+
+        }
+
+    }
+}
+  
+        
+
+
+</script>
